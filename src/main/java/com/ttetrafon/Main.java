@@ -1,6 +1,7 @@
 package com.ttetrafon;
 
 import com.formdev.flatlaf.FlatDarkLaf;
+import com.ttetrafon.util.LocalSettings;
 import com.ttetrafon.window.MainWindow;
 import com.ttetrafon.window.Singleton;
 
@@ -12,6 +13,8 @@ public class Main {
     private static volatile MainWindow window;
 
     static void main() {
+        LocalSettings.initialise();
+
         boolean first = Singleton.acquire(() ->
                 SwingUtilities.invokeLater(() -> {
                     if (window != null) window.showWindow();

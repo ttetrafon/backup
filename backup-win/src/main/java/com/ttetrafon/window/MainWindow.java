@@ -1,5 +1,7 @@
 package com.ttetrafon.window;
 
+import com.ttetrafon.Constants;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.WindowAdapter;
@@ -8,7 +10,7 @@ import java.awt.event.WindowEvent;
 public class MainWindow extends JFrame {
 
     public MainWindow() {
-        super("System Intelligence: Windows Backup Utility");
+        super("System Intelligence: Windows Backup Utility (v" + Constants.APP_VERSION + ")");
         setDefaultCloseOperation(HIDE_ON_CLOSE);
         setSize(800, 600);
         setLocationRelativeTo(null); // center on screen

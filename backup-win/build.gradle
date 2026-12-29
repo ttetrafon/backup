@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'com.ttetrafon'
-version = '0.2.2'
+version = '0.3.0'
 
 repositories {
     mavenCentral()
@@ -17,6 +17,7 @@ application {
 
 dependencies {
     implementation 'com.formdev:flatlaf:3.6'
+    implementation 'com.google.code.gson:gson:2.15.0'
     testImplementation platform('org.junit:junit-bom:6.0.0')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

@@ -1,8 +1,9 @@
 package com.ttetrafon.window;
 
+import com.ttetrafon.util.FileHandler;
+
 import javax.swing.*;
 import java.awt.*;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.function.Consumer;
 
@@ -54,10 +55,8 @@ public class AddDirectoryPanel extends JPanel {
 
             String text = pathField.getText().trim();
             if (!text.isEmpty()) {
-                try {
-                    Path p = Path.of(text);
-                    if (Files.isDirectory(p)) chooser.setCurrentDirectory(p.toFile());
-                } catch (Exception ignored) {}
+                Path p = FileHandler.toPath(text);
+                if (p != null && FileHandler.isDirectory(p)) chooser.setCurrentDirectory(p.toFile());
             }
 
             if (chooser.showOpenDialog(SwingUtilities.getWindowAncestor(this)) == JFileChooser.APPROVE_OPTION) {
@@ -73,16 +72,13 @@ public class AddDirectoryPanel extends JPanel {
         String t = pathField.getText().trim();
         if (t.isEmpty()) return;
 
-        Path p;
-        try {
-            p = Path.of(t);
-        }
-        catch (Exception e) {
+        Path p = FileHandler.toPath(t);
+        if (p == null) {
             showError("This is not a valid path.");
             return;
         }
 
-        if (!Files.isDirectory(p)) {
+        if (!FileHandler.isDirectory(p)) {
             showError("The directory does not exist");
             return;
         }

@@ -1,0 +1,7 @@
+{
+  "author": "tterafon",
+  "version": "0.1.0",
+  "scripts": {
+    "sync-version": "node scripts/sync-version.js"
+  }
+}

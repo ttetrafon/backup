@@ -8,14 +8,15 @@ import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
 import java.util.function.Consumer;
 
-/** A named set of directories and their filter, saved in the given sets. */
+/** A named set of directories with its options and filter, saved in the given sets. */
 public class BackupSet extends JPanel {
 
     private static final int MAX_NAME_LENGTH = 50;
 
     private final JLabel nameLabel = new JLabel();
     private final Consumer<String> onRename;
-    private final JPanel content = new JPanel(new BorderLayout());
+    /** The sections above the directories and the filter, top to bottom. */
+    private final JPanel sections = new JPanel();
 
     /** @param onRemove called after the user confirmed that the set should be removed. */
     public BackupSet(BackupSets sets, BackupSets.Entry entry, Runnable onRemove) {
@@ -29,15 +30,21 @@ public class BackupSet extends JPanel {
 
         add(createHeader(id, entry.name()), BorderLayout.NORTH);
 
+        sections.setLayout(new BoxLayout(sections, BoxLayout.Y_AXIS));
+        addSection(new SetOptionsPanel(sets.active(id), active -> sets.setActive(id, active),
+                sets.syncType(id), syncType -> sets.setSyncType(id, syncType)));
+
+        JPanel content = new JPanel(new BorderLayout());
+        content.add(sections, BorderLayout.NORTH);
         content.add(createDirectoriesAndFilter(sets, id), BorderLayout.CENTER);
         add(content, BorderLayout.CENTER);
 
         add(createFooter(onRemove), BorderLayout.SOUTH);
     }
 
-    /** Adds a section above the directories and the filter. */
+    /** Adds a section below the options and above the directories and the filter. */
     protected void addSection(JPanel section) {
-        content.add(section, BorderLayout.NORTH);
+        sections.add(section);
     }
 
     /** The directories, with the filter to their right in a third of the width. */

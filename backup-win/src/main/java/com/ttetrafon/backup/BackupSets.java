@@ -19,12 +19,15 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * The backup sets of one kind in the settings, as an object of sets keyed by a numeric identifier:
- * {@code {"1": {"name": "Set 1"}}}. Entries whose key is not a number are left as they are and not shown.
+ * The backup sets of one kind in the settings, as an object of sets keyed by a
+ * numeric identifier:
+ * {@code {"1": {"name": "Set 1"}}}. Entries whose key is not a number are left
+ * as they are and not shown.
  */
 public class BackupSets {
 
@@ -32,9 +35,12 @@ public class BackupSets {
     /** These have no timings. */
     public static final BackupSets LIVE_WATCH = new BackupSets(Constants.LIVE_WATCH_SETS_KEY);
 
-    public record Entry(int id, String name) {}
+    public record Entry(int id, String name) {
+    }
 
     private static final String NAME = "name";
+    private static final String ACTIVE = "active";
+    private static final String SYNC_TYPE = "sync-type";
     private static final String TIMINGS = "timings";
     private static final String ABSOLUTE = "absolute";
     private static final String AT = "at";
@@ -66,7 +72,9 @@ public class BackupSets {
                 .toList();
     }
 
-    /** Adds a set with the identifier after the highest one in use, and saves it. */
+    /**
+     * Adds a set with the identifier after the highest one in use, and saves it.
+     */
     public Entry add() {
         int id = all().stream().mapToInt(Entry::id).max().orElse(0) + 1;
         Entry entry = new Entry(id, "Set " + id);
@@ -84,7 +92,41 @@ public class BackupSets {
         update(id, set -> set.addProperty(NAME, name));
     }
 
-    /** The saved timings of the set; entries that cannot be understood are left out. */
+    /** Whether the set is active, which it is unless saved otherwise. */
+    public boolean active(int id) {
+        JsonElement stored = object(read(), String.valueOf(id)).get(ACTIVE);
+        if (stored == null)
+            return true;
+        if (stored.isJsonPrimitive() && stored.getAsJsonPrimitive().isBoolean())
+            return stored.getAsBoolean();
+
+        Logger.warn("Ignoring " + ACTIVE + " " + stored + " of set " + id + ": it is not true or false");
+        return true;
+    }
+
+    public void setActive(int id, boolean active) {
+        update(id, set -> set.addProperty(ACTIVE, active));
+    }
+
+    /** The saved sync type of the set, or two-way if none was saved. */
+    public SyncType syncType(int id) {
+        JsonElement stored = object(read(), String.valueOf(id)).get(SYNC_TYPE);
+        if (stored == null)
+            return SyncType.TWO_WAY;
+
+        Optional<SyncType> type = stored.isJsonPrimitive() ? SyncType.fromKey(stored.getAsString()) : Optional.empty();
+        if (type.isEmpty())
+            Logger.warn("Ignoring unknown " + SYNC_TYPE + " " + stored + " of set " + id);
+        return type.orElse(SyncType.TWO_WAY);
+    }
+
+    public void setSyncType(int id, SyncType syncType) {
+        update(id, set -> set.addProperty(SYNC_TYPE, syncType.key()));
+    }
+
+    /**
+     * The saved timings of the set; entries that cannot be understood are left out.
+     */
     public Timings timings(int id) {
         JsonObject timings = object(object(read(), String.valueOf(id)), TIMINGS);
 
@@ -120,7 +162,10 @@ public class BackupSets {
                 LocalTime.parse(entry.get(TIME).getAsString()), LocalDate.parse(entry.get(FROM).getAsString()));
     }
 
-    /** The parsed objects of the array stored under the key, without those that cannot be understood. */
+    /**
+     * The parsed objects of the array stored under the key, without those that
+     * cannot be understood.
+     */
     private static <T> List<T> parseAll(JsonObject parent, String key, Function<JsonObject, T> parser) {
         List<T> parsed = new ArrayList<>();
         JsonElement stored = parent.get(key);
@@ -150,7 +195,8 @@ public class BackupSets {
             entry.addProperty(EVERY, timing.every());
             entry.addProperty(UNIT, text(timing.period()));
             switch (timing.period()) {
-                case DAYS -> {}
+                case DAYS -> {
+                }
                 case WEEKS -> entry.addProperty(DAY, text(DayOfWeek.of(timing.day())));
                 case MONTHS -> entry.addProperty(DAY, timing.day());
                 case YEARS -> {
@@ -175,10 +221,13 @@ public class BackupSets {
         update(id, set -> set.add(TIMINGS, stored));
     }
 
-    /** The saved directories of the set; text that is not a valid path is left out. */
+    /**
+     * The saved directories of the set; text that is not a valid path is left out.
+     */
     public List<Path> directories(int id) {
         JsonElement stored = object(read(), String.valueOf(id)).get(DIRECTORIES);
-        if (stored == null || !stored.isJsonArray()) return List.of();
+        if (stored == null || !stored.isJsonArray())
+            return List.of();
 
         return stored.getAsJsonArray().asList().stream()
                 .filter(JsonElement::isJsonPrimitive)
@@ -193,10 +242,14 @@ public class BackupSets {
         update(id, set -> set.add(DIRECTORIES, stored));
     }
 
-    /** The filter of the set, as the lines the user wrote, or the default one if none was saved. */
+    /**
+     * The filter of the set, as the lines the user wrote, or the default one if
+     * none was saved.
+     */
     public List<String> filter(int id) {
         JsonElement stored = object(read(), String.valueOf(id)).get(FILTER);
-        if (stored == null || !stored.isJsonArray()) return DEFAULT_FILTER;
+        if (stored == null || !stored.isJsonArray())
+            return DEFAULT_FILTER;
 
         return stored.getAsJsonArray().asList().stream()
                 .filter(JsonElement::isJsonPrimitive)
@@ -217,12 +270,15 @@ public class BackupSets {
     }
 
     /**
-     * Applies the change to the stored set, keeping anything else stored for it, and saves.
-     * Does nothing if the set has been removed, so that a late change cannot bring it back.
+     * Applies the change to the stored set, keeping anything else stored for it,
+     * and saves.
+     * Does nothing if the set has been removed, so that a late change cannot bring
+     * it back.
      */
     private void update(int id, Consumer<JsonObject> change) {
         JsonObject sets = read();
-        if (!sets.has(String.valueOf(id))) return;
+        if (!sets.has(String.valueOf(id)))
+            return;
         JsonObject set = object(sets, String.valueOf(id));
         change.accept(set);
         sets.add(String.valueOf(id), set);
@@ -250,7 +306,8 @@ public class BackupSets {
     private static String name(JsonElement set, String key) {
         if (set.isJsonObject()) {
             JsonElement name = set.getAsJsonObject().get(NAME);
-            if (name != null && name.isJsonPrimitive()) return name.getAsString();
+            if (name != null && name.isJsonPrimitive())
+                return name.getAsString();
         }
         return "Set " + key;
     }

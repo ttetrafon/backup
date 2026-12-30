@@ -99,7 +99,7 @@ Not implemented:
 - The connection status in the status bar is a placeholder that always says "Not configured"
 - No scheduling from the saved timings; absolute timings are not removed after they pass
 - The filter text is saved and restored but not used or validated. It is meant to follow rclone's `--filter-from` rules: `+ pattern` includes, `- pattern` excludes, `#` is a comment, the first match wins, unmatched files are included
-- No backup, file watching or upload logic; `Orchestrator` is never instantiated
+- No backup, file watching or upload logic; `Orchestrator` is never instantiated. The planned design is in [../docs/storage-protocol.md](../docs/storage-protocol.md)
 
 Known issue:
 

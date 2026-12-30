@@ -17,6 +17,7 @@ A task that spans several directories (for example, connecting the app to a prov
 
 ## Shared across the repo
 
+- `docs/storage-protocol.md` specifies how clients store files in a cloud bucket and sync through it (design, not implemented). Read it before working on cloud, backup or sync logic, in the app or the infrastructure: [docs/storage-protocol.md](docs/storage-protocol.md).
 - The version is owned by the root `package.json`. After changing it, run `npm run sync-version`. The script (`scripts/sync-version.js`) writes it into every `build.gradle`, `build.gradle.kts` and `Constants.java` in the repo, skipping dot directories, `node_modules`, `build` and `bin`.
 - `.vscode/launch.json` holds the run configurations.
 

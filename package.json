@@ -1,6 +1,6 @@
 {
   "author": "tterafon",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "scripts": {
     "sync-version": "node scripts/sync-version.js"
   }

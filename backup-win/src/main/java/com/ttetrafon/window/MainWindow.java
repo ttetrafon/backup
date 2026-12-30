@@ -20,9 +20,10 @@ public class MainWindow extends JFrame {
         tabs.addTab("Main", new JPanel());
         tabs.addTab("Periodic Backup", new PeriodicBackupPanel());
         tabs.addTab("Live Watch", new LiveWatchPanel());
-        tabs.addTab("Cloud Provider", new JPanel());
+        tabs.addTab("Cloud Providers", new JPanel());
         LogsPanel logsPanel = new LogsPanel();
         tabs.addTab("Logs", logsPanel);
+        tabs.addTab("Help", new HelpPanel());
         add(tabs, BorderLayout.CENTER);
 
         JPanel bottom = new JPanel(new BorderLayout());
@@ -39,7 +40,10 @@ public class MainWindow extends JFrame {
         });
     }
 
-    /** A warning above the status bar, shown only while the settings cannot be saved. */
+    /**
+     * A warning above the status bar, shown only while the settings cannot be
+     * saved.
+     */
     private JTextArea createSaveWarning() {
         JTextArea warning = new JTextArea();
         warning.setEditable(false);

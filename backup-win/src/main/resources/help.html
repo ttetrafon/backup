@@ -1,0 +1,107 @@
+<html>
+<head>
+<style>
+body { margin: 8px 16px 16px 16px; }
+h2 { margin: 16px 0 4px 0; }
+h3 { margin: 12px 0 2px 0; }
+p { margin: 4px 0; }
+ul { margin: 4px 0 4px 24px; }
+li { margin: 2px 0; }
+code { font-size: medium; }
+pre { margin: 6px 0 6px 24px; }
+</style>
+</head>
+<body>
+
+<p><b>Note:</b> this version saves your sets, but does not run any backups from them yet. The sections below
+describe how to set them up, and what the timings and filters will do.</p>
+
+<h2>Backup sets</h2>
+<p>A set is a group of directories that are backed up together, with one filter.</p>
+<ul>
+<li><b>Periodic Backup</b> tab: sets that are backed up at the times you choose.</li>
+<li><b>Live Watch</b> tab: sets that are backed up when their files change. These have no timings.</li>
+</ul>
+<p>Click <b>Add Set</b> to create a set, <b>Rename</b> to change its name, and <b>Remove set</b> to remove it.
+Changes are saved as you make them, except for the filter, which has its own <b>Update</b> button.</p>
+
+<h2>Timing</h2>
+<p>Only sets on the <b>Periodic Backup</b> tab have timings. You can combine all three kinds in one set.
+Times are in the local time of this computer, on a 24-hour clock.</p>
+
+<h3>Absolute: once, at a date and time</h3>
+<p>Choose the date and the time, then click <b>Add</b>. The time must be in the future. You can add as many as you
+like.</p>
+
+<h3>Repeated: on a schedule</h3>
+<p>Choose how often, on which day and at what time, then click <b>Add</b>. You can add as many as you like.
+For example:</p>
+<ul>
+<li>Every 1 day at 18:00</li>
+<li>Every 2 weeks on Monday at 09:00</li>
+<li>Every 1 month on day 1 at 12:00</li>
+<li>Every 1 year on 31 December at 20:00</li>
+</ul>
+<p>With a number above 1, the periods are counted from the date you added the timing. The list shows that date.</p>
+
+<h3>Relative: at an interval</h3>
+<p>Choose a number and a unit, for example every 30 minutes, then click <b>Set</b>. A set has only one interval, so
+setting it again replaces the previous one.</p>
+
+<h3>Removing timings</h3>
+<p>Select one or more in the list, then click <b>Remove selected</b> or press Delete.</p>
+
+<h2>Directories</h2>
+<p>These are the directories that the set backs up.</p>
+<ul>
+<li><b>To add one:</b> type or paste its path, or click <b>Browse...</b> to find it. Then click
+<b>Add Selected</b>, or press Enter in the path field. The directory must exist.</li>
+<li><b>To remove some:</b> select them in the list, then click <b>Remove selected</b> or press Delete. This only
+takes them off the list; the directories and their files are not touched.</li>
+</ul>
+
+<h2>Filter</h2>
+<p>The filter chooses which files in the directories of the set are backed up. Write one rule per line:</p>
+<ul>
+<li><code>+ pattern</code> includes the files that match</li>
+<li><code>- pattern</code> excludes the files that match</li>
+<li><code># text</code> is a comment; it is ignored, and so are blank lines</li>
+</ul>
+<p><b>The order matters.</b> Rules are checked from top to bottom and the first one that matches decides. Put
+exceptions above the general rules. A file that matches no rule is included.</p>
+
+<h3>Patterns</h3>
+<p>Patterns follow the filter rules of rclone. Separate directories with <code>/</code>, not
+<code>\</code>.</p>
+<ul>
+<li><code>*</code> matches any text within one file or directory name</li>
+<li><code>**</code> matches any text, across directories too</li>
+<li><code>?</code> matches a single character</li>
+<li><code>{jpg,png}</code> matches any one of the options</li>
+<li><code>/</code> at the start ties the pattern to the top of the directory you added; without it, the pattern
+matches at any depth</li>
+</ul>
+
+<h3>Example</h3>
+<pre># Keep this log, but no others
++ important.log
+- *.log
+
+# Skip every "build" directory
+- build/**
+
+# Skip "temp" only at the top
+- /temp/**
+
+# Catch everything else
++ **</pre>
+<p>To back up only certain files, include them and exclude the rest:</p>
+<pre>+ *.{jpg,png}
+- **</pre>
+
+<h3>Saving</h3>
+<p>Click <b>Update</b> to save the filter, or <b>Revert</b> to go back to the last saved one. The buttons are
+available only while there are unsaved changes.</p>
+
+</body>
+</html>

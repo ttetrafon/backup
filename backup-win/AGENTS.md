@@ -53,6 +53,7 @@ All sources are under `src/main/java/com/ttetrafon/`.
 | `window/PeriodicBackupPanel.java` | "Periodic Backup" tab; lists `PeriodicBackupSet`s |
 | `window/LiveWatchPanel.java` | "Live Watch" tab; lists plain `BackupSet`s |
 | `window/LogsPanel.java` | "Logs" tab; the latest log messages, following new ones unless scrolled up, and a "Settings" section below them with the `LogSetting`s, applied and saved on every change |
+| `window/HelpPanel.java` | "Help" tab; shows the instructions in `src/main/resources/help.html` |
 | `window/BackupSet.java` | One named set: `[id] name` with "Rename" (inline field with "OK" / "Cancel"; 1 to 50 characters, duplicates allowed), its "Directories" and "Filter" sections (the filter takes a third of the width, right of the directories), and "Remove set" |
 | `window/PeriodicBackupSet.java` | A `BackupSet` with a "Timing" section above the others |
 | `window/DirectoriesPanel.java` | "Directories" section of that tab; owns the directory list model |
@@ -74,7 +75,7 @@ All sources are under `src/main/java/com/ttetrafon/`.
 | `util/LogSetting.java` | The limits of the logger (files, file size, messages in the window) with their defaults; reads and saves them in the settings |
 | `util/LocalSettings.java` | Settings singleton; creates the settings directory, reads the settings file at startup and writes it on every change |
 
-The tray icon image is `src/main/resources/icon.png`.
+The tray icon image is `src/main/resources/icon.png`. The text of the "Help" tab is `src/main/resources/help.html` (sets, timings, directories, filters), limited to the HTML 3.2 and CSS that Swing supports. Update it when the behaviour or labels it describes change, and remove its note that backups do not run once they do.
 
 ## Current state
 

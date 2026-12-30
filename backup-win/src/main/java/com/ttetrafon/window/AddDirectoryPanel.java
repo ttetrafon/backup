@@ -1,6 +1,7 @@
 package com.ttetrafon.window;
 
 import com.ttetrafon.util.FileHandler;
+import com.ttetrafon.util.Logger;
 
 import javax.swing.*;
 import java.awt.*;
@@ -63,7 +64,7 @@ public class AddDirectoryPanel extends JPanel {
                 pathField.setText(chooser.getSelectedFile().getAbsolutePath());
             }
         } catch (Throwable t) {
-            t.printStackTrace();
+            Logger.error("Browsing for a directory failed", t);
             JOptionPane.showMessageDialog(this, t.toString(), "Browse failed", JOptionPane.ERROR_MESSAGE);
         }
     }

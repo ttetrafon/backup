@@ -2,6 +2,7 @@ package com.ttetrafon;
 
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.ttetrafon.util.LocalSettings;
+import com.ttetrafon.util.Logger;
 import com.ttetrafon.window.MainWindow;
 import com.ttetrafon.window.Singleton;
 
@@ -20,6 +21,11 @@ public class Main {
                     if (window != null) window.showWindow();
                 }));
         if (!first) return;
+
+        // Only now, so that a second launch does not leave a log file behind.
+        LocalSettings.instance.directory()
+                .ifPresent(directory -> Logger.start(directory.resolve(Constants.LOGS_DIRECTORY)));
+        Logger.info("SI Backup v" + Constants.APP_VERSION + " started");
 
         FlatDarkLaf.setup();
 
@@ -56,7 +62,7 @@ public class Main {
             try {
                 SystemTray.getSystemTray().add(icon);
             } catch (AWTException e) {
-                e.printStackTrace();
+                Logger.error("Failed to add the tray icon", e);
             }
         });
     }

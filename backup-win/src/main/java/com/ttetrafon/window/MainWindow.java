@@ -21,8 +21,14 @@ public class MainWindow extends JFrame {
         tabs.addTab("Periodic Backup", new PeriodicBackupPanel());
         tabs.addTab("Live Watch", new LiveWatchPanel());
         tabs.addTab("Cloud Provider", new JPanel());
+        LogsPanel logsPanel = new LogsPanel();
+        tabs.addTab("Logs", logsPanel);
         add(tabs, BorderLayout.CENTER);
-        addSaveWarning();
+
+        JPanel bottom = new JPanel(new BorderLayout());
+        bottom.add(createSaveWarning(), BorderLayout.CENTER);
+        bottom.add(new StatusBar(() -> tabs.setSelectedComponent(logsPanel)), BorderLayout.SOUTH);
+        add(bottom, BorderLayout.SOUTH);
 
         addWindowListener(new WindowAdapter() {
             @Override
@@ -33,15 +39,14 @@ public class MainWindow extends JFrame {
         });
     }
 
-    /** A warning below the tabs, shown only while the settings cannot be saved. */
-    private void addSaveWarning() {
+    /** A warning above the status bar, shown only while the settings cannot be saved. */
+    private JTextArea createSaveWarning() {
         JTextArea warning = new JTextArea();
         warning.setEditable(false);
         warning.setLineWrap(true);
         warning.setWrapStyleWord(true);
         warning.setForeground(new Color(0xFF6B68));
         warning.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-        add(warning, BorderLayout.SOUTH);
 
         Runnable update = () -> {
             var problem = LocalSettings.instance.saveProblem();
@@ -51,6 +56,7 @@ public class MainWindow extends JFrame {
         };
         LocalSettings.instance.onSaveProblemChange(update);
         update.run();
+        return warning;
     }
 
     public void showWindow() {

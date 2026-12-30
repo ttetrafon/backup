@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.ttetrafon.Constants;
 import com.ttetrafon.util.FileHandler;
 import com.ttetrafon.util.LocalSettings;
+import com.ttetrafon.util.Logger;
 
 import java.nio.file.Path;
 import java.time.DayOfWeek;
@@ -100,7 +101,7 @@ public class BackupSets {
                     relative = new Timings.Relative(every, constant(Timings.Unit.class, entry.get(UNIT).getAsString()));
                 }
             } catch (RuntimeException e) {
-                System.err.println("Ignoring interval " + entry + " of set " + id + ": " + e);
+                Logger.warn("Ignoring interval " + entry + " of set " + id + ": " + e);
             }
         }
 
@@ -128,7 +129,7 @@ public class BackupSets {
                 try {
                     parsed.add(parser.apply(element.getAsJsonObject()));
                 } catch (RuntimeException e) {
-                    System.err.println("Ignoring " + key + " timing " + element + ": " + e);
+                    Logger.warn("Ignoring " + key + " timing " + element + ": " + e);
                 }
             }
         }

@@ -81,7 +81,7 @@ public class LocalSettings {
         try {
             JsonElement parsed = GSON.fromJson(contents, JsonElement.class);
             if (parsed == null || !parsed.isJsonObject()) {
-                System.err.println("Ignoring settings file '" + file + "': it does not hold a JSON object");
+                Logger.warn("Ignoring settings file '" + file + "': it does not hold a JSON object");
                 keepExistingFile = true;
                 return;
             }
@@ -90,7 +90,7 @@ public class LocalSettings {
                     .map(settings::get)
                     .anyMatch(sets -> sets != null && !sets.isJsonObject());
         } catch (JsonParseException e) {
-            System.err.println("Failed to parse settings file '" + file + "': " + e.getMessage());
+            Logger.error("Failed to parse settings file '" + file + "': " + e.getMessage());
             keepExistingFile = true;
         }
     }

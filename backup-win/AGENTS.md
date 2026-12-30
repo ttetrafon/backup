@@ -47,10 +47,12 @@ All sources are under `src/main/java/com/ttetrafon/`.
 |------|----------------|
 | `Main.java` | Entry point: loads settings, enforces single instance, sets the look and feel, creates the window and tray icon |
 | `Constants.java` | App version and file names (`CONFIG_FILE`) |
-| `window/MainWindow.java` | Main frame with the tabs; hides to tray on close or minimise; shows the warning when settings cannot be saved |
+| `window/MainWindow.java` | Main frame with the tabs; hides to tray on close or minimise; shows the warning when settings cannot be saved, above the status bar |
+| `window/StatusBar.java` | Bottom line on every tab: the latest log message (shortened to fit, full text in the tooltip, click opens "Logs") and the connection status |
 | `window/SetsPanel.java` | Base of the two tabs below: a scrollable list of saved sets with an "Add Set" button |
 | `window/PeriodicBackupPanel.java` | "Periodic Backup" tab; lists `PeriodicBackupSet`s |
 | `window/LiveWatchPanel.java` | "Live Watch" tab; lists plain `BackupSet`s |
+| `window/LogsPanel.java` | "Logs" tab; the latest log messages, following new ones unless scrolled up |
 | `window/BackupSet.java` | One named set: `[id] name` with "Rename" (inline field with "OK" / "Cancel"; 1 to 50 characters, duplicates allowed), its "Directories" and "Filter" sections (the filter takes a third of the width, right of the directories), and "Remove set" |
 | `window/PeriodicBackupSet.java` | A `BackupSet` with a "Timing" section above the others |
 | `window/DirectoriesPanel.java` | "Directories" section of that tab; owns the directory list model |
@@ -68,6 +70,7 @@ All sources are under `src/main/java/com/ttetrafon/`.
 | `backup/Helper.java` | Empty |
 | `cloud/CloudProvider.java`, `cloud/Aws.java` | Provider interface and AWS implementation (both empty) |
 | `util/FileHandler.java` | All file and directory access: path parsing, directory checks and creation, local app data location, UTF-8 read and write; reports failure by return value (`null` / `false`) instead of throwing |
+| `util/Logger.java` | `info` / `warn` / `error` to the console, the log file, the "Logs" tab and the status bar (see **Logs**) |
 | `util/LocalSettings.java` | Settings singleton; creates the settings directory, reads the settings file at startup and writes it on every change |
 
 The tray icon image is `src/main/resources/icon.png`.
@@ -88,6 +91,7 @@ Not implemented:
 - The "Main" and "Cloud Provider" tabs are empty panels
 - Nothing watches the directories of the live watch sets
 - "Backup Now" has no action listener
+- The connection status in the status bar is a placeholder that always says "Not configured"
 - No scheduling from the saved timings; absolute timings are not removed after they pass
 - The filter text is saved and restored but not used or validated. It is meant to follow rclone's `--filter-from` rules: `+ pattern` includes, `- pattern` excludes, `#` is a comment, the first match wins, unmatched files are included
 - No backup, file watching or upload logic; `Orchestrator` is never instantiated
@@ -107,8 +111,16 @@ Known issue:
 - If settings cannot be saved (no directory, or the write fails), the app keeps them in memory and the window shows a warning with the path and the reason. It does not fall back to another directory.
 - A settings file that cannot be read or parsed (or whose `periodic-backup-sets` or `live-watch-sets` is not an object) is never overwritten: the app starts with no settings or no sets, and before the first save renames the file to `config.json.bak` (`.bak2`, ... if taken). If the rename fails, nothing is saved.
 
+## Logs
+
+- Directory: `logs` in the settings directory. Without a settings directory, messages only go to the console and the "Logs" tab.
+- Every start creates a new file, named after its creation time (`2026-12-30_18-36-12.log`, with `_2`, ... if taken). A file that would exceed 2 MB is followed by a new one. After creating a file, the oldest ones beyond 100 (`Logger.MAX_FILES`) are deleted; only files with this name format are touched.
+- `Main` starts the file after the single instance check. Messages logged earlier are kept and written then.
+- The "Logs" tab keeps the latest 200 messages (`Logger.MAX_RECENT`). Stack traces only go to the console and the file.
+
 ## Conventions
 
+- Log through `util/Logger`, not `System.out`, `System.err` or `printStackTrace`.
 - File and directory access goes through `util/FileHandler`.
 - Create and change UI on the Swing event dispatch thread (`SwingUtilities.invokeLater`).
 - The tray menu uses AWT components (`PopupMenu`, `MenuItem`); the window uses Swing.

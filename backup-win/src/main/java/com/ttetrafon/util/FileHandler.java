@@ -5,7 +5,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /** All file and directory access. Failures are reported through return values instead of exceptions. */
 public class FileHandler {
@@ -40,7 +43,7 @@ public class FileHandler {
             Files.createDirectories(path);
             return Optional.empty();
         } catch (IOException | RuntimeException e) {
-            System.err.println("Failed to create directory '" + path + "': " + e);
+            Logger.error("Failed to create directory '" + path + "': " + e);
             return Optional.of(e.toString());
         }
     }
@@ -57,7 +60,7 @@ public class FileHandler {
             }
             return Files.readString(path, StandardCharsets.UTF_8);
         } catch (IOException | RuntimeException e) {
-            System.err.println("Failed to read file '" + path + "': " + e.getMessage());
+            Logger.error("Failed to read file '" + path + "': " + e.getMessage());
             return null;
         }
     }
@@ -78,7 +81,44 @@ public class FileHandler {
             Files.writeString(path, contents == null ? "" : contents, StandardCharsets.UTF_8);
             return Optional.empty();
         } catch (IOException | RuntimeException e) {
-            System.err.println("Failed to write file '" + path + "': " + e);
+            Logger.error("Failed to write file '" + path + "': " + e);
+            return Optional.of(e.toString());
+        }
+    }
+
+    /**
+     * Adds the text to the end of the file as UTF-8, creating the file if it is missing.
+     * Does not log failures, because the logger itself uses it.
+     *
+     * @return empty if the text was written, otherwise the reason it was not.
+     */
+    public static Optional<String> appendToFile(Path path, String text) {
+        try {
+            Files.writeString(path, text, StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+            return Optional.empty();
+        } catch (IOException | RuntimeException e) {
+            return Optional.of(e.toString());
+        }
+    }
+
+    /** @return the regular files directly in the directory, or an empty list if it cannot be read. */
+    public static List<Path> listFiles(Path directory) {
+        try (Stream<Path> files = Files.list(directory)) {
+            return files.filter(Files::isRegularFile).toList();
+        } catch (IOException | RuntimeException e) {
+            Logger.error("Failed to list directory '" + directory + "': " + e);
+            return List.of();
+        }
+    }
+
+    /** @return empty if the file does not exist afterwards, otherwise the reason it still does. */
+    public static Optional<String> deleteFile(Path path) {
+        try {
+            Files.deleteIfExists(path);
+            return Optional.empty();
+        } catch (IOException | RuntimeException e) {
+            Logger.error("Failed to delete file '" + path + "': " + e);
             return Optional.of(e.toString());
         }
     }
@@ -101,7 +141,7 @@ public class FileHandler {
             Files.move(path, backup);
             return Optional.empty();
         } catch (IOException | RuntimeException e) {
-            System.err.println("Failed to rename file '" + path + "': " + e);
+            Logger.error("Failed to rename file '" + path + "': " + e);
             return Optional.of(e.toString());
         }
     }

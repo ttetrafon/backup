@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.Optional;
 
 /** All file and directory access. Failures are reported through return values instead of exceptions. */
 public class FileHandler {
@@ -32,15 +33,15 @@ public class FileHandler {
     /**
      * Creates the directory and any missing parents; an existing directory is fine.
      *
-     * @return true if the directory exists afterwards, false otherwise.
+     * @return empty if the directory exists afterwards, otherwise the reason it does not.
      */
-    public static boolean createDirectory(Path path) {
+    public static Optional<String> createDirectory(Path path) {
         try {
             Files.createDirectories(path);
-            return true;
+            return Optional.empty();
         } catch (IOException | RuntimeException e) {
             System.err.println("Failed to create directory '" + path + "': " + e);
-            return false;
+            return Optional.of(e.toString());
         }
     }
 
@@ -65,19 +66,43 @@ public class FileHandler {
      * Writes the contents to the file as UTF-8 text, creating missing parent directories
      * and replacing any existing content.
      *
-     * @return true if the file was written, false otherwise.
+     * @return empty if the file was written, otherwise the reason it was not.
      */
-    public static boolean writeFile(Path path, String contents) {
+    public static Optional<String> writeFile(Path path, String contents) {
         Path parent = path.toAbsolutePath().getParent();
-        if (parent != null && !createDirectory(parent)) {
-            return false;
+        if (parent != null) {
+            Optional<String> failure = createDirectory(parent);
+            if (failure.isPresent()) return failure;
         }
         try {
             Files.writeString(path, contents == null ? "" : contents, StandardCharsets.UTF_8);
-            return true;
+            return Optional.empty();
         } catch (IOException | RuntimeException e) {
-            System.err.println("Failed to write file '" + path + "': " + e.getMessage());
-            return false;
+            System.err.println("Failed to write file '" + path + "': " + e);
+            return Optional.of(e.toString());
+        }
+    }
+
+    public static boolean exists(Path path) {
+        return Files.exists(path);
+    }
+
+    /**
+     * Renames the file by appending ".bak" (or ".bak2", ".bak3", ...), never replacing an earlier backup.
+     *
+     * @return empty if the file was renamed, otherwise the reason it was not.
+     */
+    public static Optional<String> renameToBackup(Path path) {
+        Path backup = path.resolveSibling(path.getFileName() + ".bak");
+        for (int i = 2; Files.exists(backup); i++) {
+            backup = path.resolveSibling(path.getFileName() + ".bak" + i);
+        }
+        try {
+            Files.move(path, backup);
+            return Optional.empty();
+        } catch (IOException | RuntimeException e) {
+            System.err.println("Failed to rename file '" + path + "': " + e);
+            return Optional.of(e.toString());
         }
     }
 }

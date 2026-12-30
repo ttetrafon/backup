@@ -2,6 +2,7 @@ package com.ttetrafon;
 
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.ttetrafon.util.LocalSettings;
+import com.ttetrafon.util.LogSetting;
 import com.ttetrafon.util.Logger;
 import com.ttetrafon.window.MainWindow;
 import com.ttetrafon.window.Singleton;
@@ -15,12 +16,14 @@ public class Main {
 
     static void main() {
         LocalSettings.initialise();
+        LogSetting.load();
 
-        boolean first = Singleton.acquire(() ->
-                SwingUtilities.invokeLater(() -> {
-                    if (window != null) window.showWindow();
-                }));
-        if (!first) return;
+        boolean first = Singleton.acquire(() -> SwingUtilities.invokeLater(() -> {
+            if (window != null)
+                window.showWindow();
+        }));
+        if (!first)
+            return;
 
         // Only now, so that a second launch does not leave a log file behind.
         LocalSettings.instance.directory()
@@ -30,7 +33,8 @@ public class Main {
         FlatDarkLaf.setup();
 
         SwingUtilities.invokeLater(() -> {
-            if (!SystemTray.isSupported()) return;
+            if (!SystemTray.isSupported())
+                return;
 
             window = new MainWindow();
 

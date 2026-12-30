@@ -52,7 +52,7 @@ All sources are under `src/main/java/com/ttetrafon/`.
 | `window/SetsPanel.java` | Base of the two tabs below: a scrollable list of saved sets with an "Add Set" button |
 | `window/PeriodicBackupPanel.java` | "Periodic Backup" tab; lists `PeriodicBackupSet`s |
 | `window/LiveWatchPanel.java` | "Live Watch" tab; lists plain `BackupSet`s |
-| `window/LogsPanel.java` | "Logs" tab; the latest log messages, following new ones unless scrolled up |
+| `window/LogsPanel.java` | "Logs" tab; the latest log messages, following new ones unless scrolled up, and a "Settings" section below them with the `LogSetting`s, applied and saved on every change |
 | `window/BackupSet.java` | One named set: `[id] name` with "Rename" (inline field with "OK" / "Cancel"; 1 to 50 characters, duplicates allowed), its "Directories" and "Filter" sections (the filter takes a third of the width, right of the directories), and "Remove set" |
 | `window/PeriodicBackupSet.java` | A `BackupSet` with a "Timing" section above the others |
 | `window/DirectoriesPanel.java` | "Directories" section of that tab; owns the directory list model |
@@ -71,6 +71,7 @@ All sources are under `src/main/java/com/ttetrafon/`.
 | `cloud/CloudProvider.java`, `cloud/Aws.java` | Provider interface and AWS implementation (both empty) |
 | `util/FileHandler.java` | All file and directory access: path parsing, directory checks and creation, local app data location, UTF-8 read and write; reports failure by return value (`null` / `false`) instead of throwing |
 | `util/Logger.java` | `info` / `warn` / `error` to the console, the log file, the "Logs" tab and the status bar (see **Logs**) |
+| `util/LogSetting.java` | The limits of the logger (files, file size, messages in the window) with their defaults; reads and saves them in the settings |
 | `util/LocalSettings.java` | Settings singleton; creates the settings directory, reads the settings file at startup and writes it on every change |
 
 The tray icon image is `src/main/resources/icon.png`.
@@ -108,15 +109,17 @@ Known issue:
 - Keys:
   - `periodic-backup-sets` (`Constants.PERIODIC_BACKUP_SETS_KEY`): object of sets keyed by numeric identifier, shown in numeric order, for example `{"1": {"name": "Set 1"}}`. A new set gets the highest identifier in use plus one, so the identifier of a removed last set is reused. A full entry is `{"name": "Photos", "timings": {"absolute": [{"at": "2026-12-31T18:00"}], "repeated": [{"every": 2, "unit": "weeks", "day": "monday", "time": "18:00", "from": "2026-12-30"}], "relative": {"every": 2, "unit": "hours"}}, "directories": ["C:\\Photos"], "filter": ["- **/build/**", "# Catch everything else", "+ **"]}`; `filter` holds the lines of text as written, blank ones included, and a set without it uses the default (the last two lines of the example); `at` and `time` are local; for `repeated`, `unit` is `days`/`weeks`/`months`/`years`, `day` is absent for days, a weekday name for weeks and 1-31 for months and years, `month` (a month name) is present only for years, and `from` is the date it was added, from which periods are counted; `relative` is absent when no interval is set. Timings or directories that cannot be parsed are skipped, and dropped when that list is next saved.
   - `live-watch-sets` (`Constants.LIVE_WATCH_SETS_KEY`): the same, without `timings`. Its identifiers are independent of the periodic ones.
+  - `logger` (`Constants.LOGGER_KEY`): limits of the logs, `{"max-files": 100, "max-file-size-mb": 20, "max-messages": 200}` (these are the defaults). Whole numbers from 1 to 9999; a missing or invalid one uses its default. A value is written only once it is changed.
 - If settings cannot be saved (no directory, or the write fails), the app keeps them in memory and the window shows a warning with the path and the reason. It does not fall back to another directory.
-- A settings file that cannot be read or parsed (or whose `periodic-backup-sets` or `live-watch-sets` is not an object) is never overwritten: the app starts with no settings or no sets, and before the first save renames the file to `config.json.bak` (`.bak2`, ... if taken). If the rename fails, nothing is saved.
+- A settings file that cannot be read or parsed (or whose `periodic-backup-sets`, `live-watch-sets` or `logger` is not an object) is never overwritten: the app starts without those settings, and before the first save renames the file to `config.json.bak` (`.bak2`, ... if taken). If the rename fails, nothing is saved.
 
 ## Logs
 
 - Directory: `logs` in the settings directory. Without a settings directory, messages only go to the console and the "Logs" tab.
-- Every start creates a new file, named after its creation time (`2026-12-30_18-36-12.log`, with `_2`, ... if taken). A file that would exceed 2 MB is followed by a new one. After creating a file, the oldest ones beyond 100 (`Logger.MAX_FILES`) are deleted; only files with this name format are touched.
+- Every start creates a new file, named after its creation time (`2026-12-30_18-36-12.log`, with `_2`, ... if taken). A file that would exceed the maximum size (20 MB by default) is followed by a new one. After creating a file, the oldest ones beyond the maximum number (100 by default) are deleted; only files with this name format are touched.
+- The three limits are `LogSetting`s, loaded in `Main` before the file is started. Lowering one on the "Logs" tab takes effect at once, including deleting the oldest files; a lower file size applies from the next message.
 - `Main` starts the file after the single instance check. Messages logged earlier are kept and written then.
-- The "Logs" tab keeps the latest 200 messages (`Logger.MAX_RECENT`). Stack traces only go to the console and the file.
+- The "Logs" tab keeps the latest messages (200 by default). Stack traces only go to the console and the file.
 
 ## Conventions
 

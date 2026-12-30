@@ -22,10 +22,14 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * The periodic backup sets in the settings, as an object of sets keyed by a numeric identifier:
+ * The backup sets of one kind in the settings, as an object of sets keyed by a numeric identifier:
  * {@code {"1": {"name": "Set 1"}}}. Entries whose key is not a number are left as they are and not shown.
  */
-public class PeriodicBackupSets {
+public class BackupSets {
+
+    public static final BackupSets PERIODIC = new BackupSets(Constants.PERIODIC_BACKUP_SETS_KEY);
+    /** These have no timings. */
+    public static final BackupSets LIVE_WATCH = new BackupSets(Constants.LIVE_WATCH_SETS_KEY);
 
     public record Entry(int id, String name) {}
 
@@ -45,18 +49,24 @@ public class PeriodicBackupSets {
     private static final String FILTER = "filter";
     private static final List<String> DEFAULT_FILTER = List.of("# Catch everything else", "+ **");
 
+    private final String settingsKey;
+
+    private BackupSets(String settingsKey) {
+        this.settingsKey = settingsKey;
+    }
+
     /** The sets in the order of their identifiers. */
-    public static List<Entry> all() {
+    public List<Entry> all() {
         JsonObject sets = read();
         return sets.keySet().stream()
-                .filter(PeriodicBackupSets::isId)
+                .filter(BackupSets::isId)
                 .map(key -> new Entry(Integer.parseInt(key), name(sets.get(key), key)))
                 .sorted(Comparator.comparingInt(Entry::id))
                 .toList();
     }
 
     /** Adds a set with the identifier after the highest one in use, and saves it. */
-    public static Entry add() {
+    public Entry add() {
         int id = all().stream().mapToInt(Entry::id).max().orElse(0) + 1;
         Entry entry = new Entry(id, "Set " + id);
 
@@ -69,17 +79,17 @@ public class PeriodicBackupSets {
     }
 
     /** Changes the name of the set and saves it. */
-    public static void rename(int id, String name) {
+    public void rename(int id, String name) {
         update(id, set -> set.addProperty(NAME, name));
     }
 
     /** The saved timings of the set; entries that cannot be understood are left out. */
-    public static Timings timings(int id) {
+    public Timings timings(int id) {
         JsonObject timings = object(object(read(), String.valueOf(id)), TIMINGS);
 
         List<Timings.Absolute> absolute = parseAll(timings, ABSOLUTE,
                 entry -> new Timings.Absolute(LocalDateTime.parse(entry.get(AT).getAsString())));
-        List<Timings.Repeated> repeated = parseAll(timings, REPEATED, PeriodicBackupSets::parseRepeated);
+        List<Timings.Repeated> repeated = parseAll(timings, REPEATED, BackupSets::parseRepeated);
 
         Timings.Relative relative = null;
         JsonObject entry = object(timings, RELATIVE);
@@ -125,7 +135,7 @@ public class PeriodicBackupSets {
         return List.copyOf(parsed);
     }
 
-    public static void setTimings(int id, Timings timings) {
+    public void setTimings(int id, Timings timings) {
         JsonArray absolute = new JsonArray();
         for (Timings.Absolute timing : timings.absolute()) {
             JsonObject entry = new JsonObject();
@@ -165,7 +175,7 @@ public class PeriodicBackupSets {
     }
 
     /** The saved directories of the set; text that is not a valid path is left out. */
-    public static List<Path> directories(int id) {
+    public List<Path> directories(int id) {
         JsonElement stored = object(read(), String.valueOf(id)).get(DIRECTORIES);
         if (stored == null || !stored.isJsonArray()) return List.of();
 
@@ -176,14 +186,14 @@ public class PeriodicBackupSets {
                 .toList();
     }
 
-    public static void setDirectories(int id, List<Path> directories) {
+    public void setDirectories(int id, List<Path> directories) {
         JsonArray stored = new JsonArray();
         directories.forEach(directory -> stored.add(directory.toString()));
         update(id, set -> set.add(DIRECTORIES, stored));
     }
 
     /** The filter of the set, as the lines the user wrote, or the default one if none was saved. */
-    public static List<String> filter(int id) {
+    public List<String> filter(int id) {
         JsonElement stored = object(read(), String.valueOf(id)).get(FILTER);
         if (stored == null || !stored.isJsonArray()) return DEFAULT_FILTER;
 
@@ -193,13 +203,13 @@ public class PeriodicBackupSets {
                 .toList();
     }
 
-    public static void setFilter(int id, List<String> lines) {
+    public void setFilter(int id, List<String> lines) {
         JsonArray stored = new JsonArray();
         lines.forEach(stored::add);
         update(id, set -> set.add(FILTER, stored));
     }
 
-    public static void remove(int id) {
+    public void remove(int id) {
         JsonObject sets = read();
         sets.remove(String.valueOf(id));
         write(sets);
@@ -209,7 +219,7 @@ public class PeriodicBackupSets {
      * Applies the change to the stored set, keeping anything else stored for it, and saves.
      * Does nothing if the set has been removed, so that a late change cannot bring it back.
      */
-    private static void update(int id, Consumer<JsonObject> change) {
+    private void update(int id, Consumer<JsonObject> change) {
         JsonObject sets = read();
         if (!sets.has(String.valueOf(id))) return;
         JsonObject set = object(sets, String.valueOf(id));
@@ -244,14 +254,14 @@ public class PeriodicBackupSets {
         return "Set " + key;
     }
 
-    private static JsonObject read() {
-        return LocalSettings.instance.get(Constants.PERIODIC_BACKUP_SETS_KEY)
+    private JsonObject read() {
+        return LocalSettings.instance.get(settingsKey)
                 .filter(JsonElement::isJsonObject)
                 .map(JsonElement::getAsJsonObject)
                 .orElseGet(JsonObject::new);
     }
 
-    private static void write(JsonObject sets) {
-        LocalSettings.instance.set(Constants.PERIODIC_BACKUP_SETS_KEY, sets);
+    private void write(JsonObject sets) {
+        LocalSettings.instance.set(settingsKey, sets);
     }
 }

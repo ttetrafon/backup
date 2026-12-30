@@ -19,7 +19,7 @@ public class MainWindow extends JFrame {
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Main", new JPanel());
         tabs.addTab("Periodic Backup", new PeriodicBackupPanel());
-        tabs.addTab("Live Watch", new JPanel());
+        tabs.addTab("Live Watch", new LiveWatchPanel());
         tabs.addTab("Cloud Provider", new JPanel());
         add(tabs, BorderLayout.CENTER);
         addSaveWarning();

@@ -48,16 +48,19 @@ All sources are under `src/main/java/com/ttetrafon/`.
 | `Main.java` | Entry point: loads settings, enforces single instance, sets the look and feel, creates the window and tray icon |
 | `Constants.java` | App version and file names (`CONFIG_FILE`) |
 | `window/MainWindow.java` | Main frame with the tabs; hides to tray on close or minimise; shows the warning when settings cannot be saved |
-| `window/PeriodicBackupPanel.java` | "Periodic Backup" tab; a scrollable list of the saved backup sets with an "Add Set" button below |
-| `window/PeriodicBackupSet.java` | One named backup set: `[id] name` with "Rename" (inline field with "OK" / "Cancel"; 1 to 50 characters, duplicates allowed), its "Timing", "Directories" and "Filter" sections (the filter takes a third of the width, right of the directories), and "Remove set" |
+| `window/SetsPanel.java` | Base of the two tabs below: a scrollable list of saved sets with an "Add Set" button |
+| `window/PeriodicBackupPanel.java` | "Periodic Backup" tab; lists `PeriodicBackupSet`s |
+| `window/LiveWatchPanel.java` | "Live Watch" tab; lists plain `BackupSet`s |
+| `window/BackupSet.java` | One named set: `[id] name` with "Rename" (inline field with "OK" / "Cancel"; 1 to 50 characters, duplicates allowed), its "Directories" and "Filter" sections (the filter takes a third of the width, right of the directories), and "Remove set" |
+| `window/PeriodicBackupSet.java` | A `BackupSet` with a "Timing" section above the others |
 | `window/DirectoriesPanel.java` | "Directories" section of that tab; owns the directory list model |
-| `window/TimingPanel.java` | "Timing" section of that tab: absolute, repeated and relative timing controls and their list; reports changes to its set |
+| `window/TimingPanel.java` | "Timing" section of a periodic set: absolute, repeated and relative timing controls and their list; reports changes to its set |
 | `window/FilterPanel.java` | "Filter" section: text area for rclone-style filter rules, one per line; saved only by "Update", and "Revert" restores the saved text (both enabled only while the text differs from it) |
 | `window/AddDirectoryPanel.java` | Path field, "Browse..." and "Add Selected"; validates the directory |
 | `window/DirectoryListPanel.java` | Multi-select directory list; removal by button or Delete key |
 | `window/Singleton.java` | Single instance lock on loopback port 47553; a second launch asks the first to show its window |
 | `watcher/WatchedDirectoriesModel.java` | Sorted (case-insensitive), duplicate-free `ListModel<Path>` |
-| `backup/PeriodicBackupSets.java` | Reads and writes the backup sets in the settings: names, timings, directories and filters |
+| `backup/BackupSets.java` | Reads and writes the sets in the settings: names, timings, directories and filters. One instance per kind: `PERIODIC` and `LIVE_WATCH` (no timings) |
 | `backup/Timings.java` | Absolute, repeated and relative timings of a set |
 | `backup/Orchestrator.java` | Creates a `Backuper` and a `Watcher` from two directory models |
 | `backup/Backuper.java` | Periodic backup of changed files (stub) |
@@ -76,13 +79,14 @@ Working:
 - Tray icon with "Open", "Backup Now" and "Exit"; clicking the icon opens the window
 - Single instance behaviour
 - Loading and saving local settings (see **Local settings**)
-- Adding, renaming and removing (after confirmation) backup sets; they are saved and restored
+- Adding, renaming and removing (after confirmation) sets on the "Periodic Backup" and "Live Watch" tabs; they are saved and restored
 - Adding and removing the directories of a set; saved and restored
-- Timings of a set: adding single date-times (must be in the future), adding repeated timings (every N days/weeks/months/years, on a day, at a time), setting the single interval, no duplicates, removing by button or Delete key; saved and restored. Nothing runs from them yet
+- Timings of a periodic set: adding single date-times (must be in the future), adding repeated timings (every N days/weeks/months/years, on a day, at a time), setting the single interval, no duplicates, removing by button or Delete key; saved and restored. Nothing runs from them yet
 
 Not implemented:
 
-- The "Main", "Live Watch" and "Cloud Provider" tabs are empty panels
+- The "Main" and "Cloud Provider" tabs are empty panels
+- Nothing watches the directories of the live watch sets
 - "Backup Now" has no action listener
 - No scheduling from the saved timings; absolute timings are not removed after they pass
 - The filter text is saved and restored but not used or validated. It is meant to follow rclone's `--filter-from` rules: `+ pattern` includes, `- pattern` excludes, `#` is a comment, the first match wins, unmatched files are included
@@ -99,8 +103,9 @@ Known issue:
 - The file is optional; it is first written when a setting changes.
 - Keys:
   - `periodic-backup-sets` (`Constants.PERIODIC_BACKUP_SETS_KEY`): object of sets keyed by numeric identifier, shown in numeric order, for example `{"1": {"name": "Set 1"}}`. A new set gets the highest identifier in use plus one, so the identifier of a removed last set is reused. A full entry is `{"name": "Photos", "timings": {"absolute": [{"at": "2026-12-31T18:00"}], "repeated": [{"every": 2, "unit": "weeks", "day": "monday", "time": "18:00", "from": "2026-12-30"}], "relative": {"every": 2, "unit": "hours"}}, "directories": ["C:\\Photos"], "filter": ["- **/build/**", "# Catch everything else", "+ **"]}`; `filter` holds the lines of text as written, blank ones included, and a set without it uses the default (the last two lines of the example); `at` and `time` are local; for `repeated`, `unit` is `days`/`weeks`/`months`/`years`, `day` is absent for days, a weekday name for weeks and 1-31 for months and years, `month` (a month name) is present only for years, and `from` is the date it was added, from which periods are counted; `relative` is absent when no interval is set. Timings or directories that cannot be parsed are skipped, and dropped when that list is next saved.
+  - `live-watch-sets` (`Constants.LIVE_WATCH_SETS_KEY`): the same, without `timings`. Its identifiers are independent of the periodic ones.
 - If settings cannot be saved (no directory, or the write fails), the app keeps them in memory and the window shows a warning with the path and the reason. It does not fall back to another directory.
-- A settings file that cannot be read or parsed (or whose `periodic-backup-sets` is not an object) is never overwritten: the app starts with no settings or no sets, and before the first save renames the file to `config.json.bak` (`.bak2`, ... if taken). If the rename fails, nothing is saved.
+- A settings file that cannot be read or parsed (or whose `periodic-backup-sets` or `live-watch-sets` is not an object) is never overwritten: the app starts with no settings or no sets, and before the first save renames the file to `config.json.bak` (`.bak2`, ... if taken). If the rename fails, nothing is saved.
 
 ## Conventions
 

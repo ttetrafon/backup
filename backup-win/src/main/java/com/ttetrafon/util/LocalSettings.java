@@ -10,6 +10,7 @@ import com.ttetrafon.Constants;
 
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Settings stored in {user}\AppData\Local\system-intelligence\Backup\, read once at startup
@@ -85,8 +86,9 @@ public class LocalSettings {
                 return;
             }
             settings = parsed.getAsJsonObject();
-            JsonElement sets = settings.get(Constants.PERIODIC_BACKUP_SETS_KEY);
-            keepExistingFile = sets != null && !sets.isJsonObject();
+            keepExistingFile = Stream.of(Constants.PERIODIC_BACKUP_SETS_KEY, Constants.LIVE_WATCH_SETS_KEY)
+                    .map(settings::get)
+                    .anyMatch(sets -> sets != null && !sets.isJsonObject());
         } catch (JsonParseException e) {
             System.err.println("Failed to parse settings file '" + file + "': " + e.getMessage());
             keepExistingFile = true;

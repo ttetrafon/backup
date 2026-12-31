@@ -99,14 +99,44 @@ To replace a computer, the new one connects to the repository, chooses the old d
 | `author` | Device that made this version |
 | `deleted` | True for a deletion marker |
 | `size`, `modified`, `hash` | SHA-256 of the contents |
-| `chunks` | Ordered list of chunk IDs |
+| `chunks` | Ordered list of `{id, size, hash}`, one for each chunk. `size` and `hash` (SHA-256) are those of the contents before encryption |
 | `publishedAt` | Storage time |
 
 To publish a change, a device takes the vector of the version it had locally and sets its own counter in it to its next one. The counter covers the whole device and **never restarts**, so a file that is deleted and created again always looks newer than its old versions.
 
 Vector X **includes** Y if each counter in X is at least the one in Y. If neither includes the other, the versions are **concurrent**: each was made without knowledge of the other.
 
-Chunks are 16 MiB, the last one smaller. Because entries list their chunks, chunking can change later without a new format.
+## Chunking
+
+Files are split by **content-defined chunking**: the contents decide where a chunk ends, not the position in the file. After an insertion or deletion the boundaries soon fall in the same places again, so only the chunks around the change are new.
+
+| Size | Value |
+|---|---|
+| Minimum | 1 MiB, except for the last chunk of a file |
+| Target | 4 MiB |
+| Maximum | 8 MiB |
+
+A file of up to 1 MiB is a single chunk, and an empty file has none.
+
+**Finding boundaries** (FastCDC with a gear hash). For each chunk:
+
+1. Skip the first 1 MiB and start with `h = 0`, an unsigned 64-bit number.
+2. For each following byte `b`, set `h = (h << 1) + gear[b]`, modulo 2^64.
+3. End the chunk after this byte if the highest 24 bits of `h` are zero, or the highest 20 bits once the chunk, including this byte, is over 4 MiB.
+4. End it in any case at 8 MiB, or at the end of the file.
+
+`gear` is a table of 256 64-bit numbers (big-endian, in order) taken from 2,048 bytes of HKDF output, see [Encryption](#encryption). It is the same for every device of a repository but unknown to the provider, which makes it harder to recognise a known file by its chunk sizes.
+
+Clients have to find the same boundaries to reuse each other's chunks, but not to read files: an entry lists its chunks, so any split can be put together again. Chunking can therefore change later without a new format, at the cost of uploading changed files in full once.
+
+**Using the chunks**
+
+- **Upload:** read, encrypt and upload the file chunk by chunk, without holding all of it in memory. A chunk whose size and hash match one that may be [reused](#history-and-cleanup) is not uploaded; the entry lists the existing ID.
+- **Download:** take the chunks that the local version of the file already has from there, after checking their hashes, and download only the others.
+- **Resume:** an interrupted transfer continues with the chunks that are missing.
+- **Index:** it holds the chunk list of each local file, so that both can be decided without reading the cloud again.
+
+The client still reads the whole local file to find which chunks have changed. This uses the disk, but not the network.
 
 ## Sync cycle
 
@@ -114,8 +144,8 @@ Chunks are 16 MiB, the last one smaller. Because entries list their chunks, chun
 2. **Read.** For each changed device, read its new logs, or its checkpoint if those logs are gone. If an object is missing, read the head again: the device has compacted in the meantime.
 3. **Scan.** Read the set's current filter, then compare the local files with the index by size and modified time, and by hash where those differ. A missing file counts as deleted only if the index says it was on this device.
 4. **Merge** remote and local changes with the [merge rules](#merge-rules).
-5. **Apply.** Download to a temporary file next to the target, verify the hash, check that the target has not changed since the scan, then move it into place. Replaced and deleted files go to a local trash.
-6. **Publish.** Upload new chunks, write the log, then replace the head. If a file changes while it is being read, leave it for the next cycle.
+5. **Apply.** Build the new version in a temporary file next to the target, from local and downloaded [chunks](#chunking), verify the hash, check that the target has not changed since the scan, then move it into place. Replaced and deleted files go to a local trash.
+6. **Publish.** Upload the chunks that are not in the cloud yet, write the log, then replace the head. If a file changes while it is being read, leave it for the next cycle.
 
 Periodic sets run this at their timings. Live watch sets run it after file events, waiting a few seconds for them to settle, and look for remote changes every minute. If file events are lost, scan everything.
 
@@ -180,14 +210,36 @@ These rules make cleanup safe while others upload:
 
 ## Encryption
 
-- A random 256-bit master key is created with the repository. `repo.json` holds it wrapped twice: with a key derived from the passphrase (Argon2id), and with a recovery key shown once at setup.
-- Changing the passphrase only wraps the master key again. It does not lock out someone who already has the master key; that takes a new repository.
-- Separate keys for chunks and for metadata are derived from the master key with HKDF-SHA256.
+### Keys
+
+- A random 256-bit master key is created with the repository. `repo.json` holds it wrapped twice: with a key derived from the passphrase (Argon2id), and with one derived from a recovery key (random, 256 bits, shown once at setup).
+- Separate keys for chunks, for metadata and for the `gear` table of [chunking](#chunking) are derived from the master key with HKDF-SHA256, each with its own label.
+- Each device keeps the master key locally, protected by the system: DPAPI on Windows, a Keystore key on Android. The passphrase is needed only when a device joins, not at every start.
+
+### Passphrase
+
+- The app generates it at setup: six random words from a list of 7,776, about 77 bits. The user can change it then or later. One chosen by the user must pass a strength check, because anyone who obtains `repo.json` can try passphrases offline.
+- Changing it only wraps the master key again. It does not lock out someone who already has the master key, or an old copy of `repo.json` and the old passphrase; that takes a new repository.
+- Any device that still has the master key can set a new passphrase and a new recovery key, without knowing the old ones.
+- Argon2id starts at 64 MiB of memory, 3 passes and 4 lanes. Every device has to be able to use the same settings, so the memory is limited by what an Android app can use. They are stored in `repo.json` and can be raised when the passphrase changes.
+
+The user moves only the passphrase and the bucket credentials to a new device, never a key file, and is solely responsible for keeping the passphrase and recovery key. **If both are lost, and no device still has the master key, so is the backup.**
+
+### Objects
+
 - Objects are encrypted with AES-256-GCM and a random 96-bit nonce stored in front of the data. The repository ID, object key and format version are authenticated, so objects cannot be swapped.
-- **If both the passphrase and the recovery key are lost, so is the backup.**
+- Each chunk is encrypted separately, so it can be uploaded, downloaded and verified without the rest of its file.
 - The provider can still see sizes, counts, times, and device and set IDs.
 
-The JDK has no Argon2id; Bouncy Castle is the expected dependency.
+### Quantum computers
+
+They mainly threaten public-key cryptography, and this format uses none: AES-256, SHA-256, HKDF and Argon2id are considered safe against them. A post-quantum algorithm (such as ML-KEM) would only be needed if devices exchanged keys using public keys.
+
+### Libraries
+
+AES-GCM and SHA-256 are built into both the JDK and Android. Bouncy Castle is the expected dependency for Argon2id, which the JDK lacks, and for HKDF, so that both platforms use the same code.
+
+The Windows and Android apps should share encryption, chunking and the protocol in one plain Java module, without UI code or APIs that Android does not have. Fixed test vectors for chunk boundaries, key derivation and encryption keep all clients compatible.
 
 ## Safety rules
 
@@ -208,6 +260,7 @@ The JDK has no Argon2id; Bouncy Castle is the expected dependency.
 | **Two devices edit a file while offline** | From `{A:4}`, A publishes `{A:5}` and B `{A:4,B:9}`. They are concurrent: the winner becomes `{A:5,B:9}` and the other a conflict copy |
 | **A edits, B deletes** | Concurrent, so the edited file stays and returns on B |
 | **Three devices in conflict**, winning order A, B, C | One client merges A and B, another B and C. Merging those results gives A with all counters, plus copies of B and C. The copies of B have the same name and contents, so they combine |
+| **Bytes are inserted near the start of a large file** | The chunks around the insertion are new and are uploaded. The later ones keep their contents, so the new entry lists their existing IDs, and other devices download only the new ones |
 | **Crash after uploading chunks** | Nothing refers to them. The client resumes within 5 days, or cleanup removes them |
 | **Crash after writing the log** | Others do not read past the head. On restart the device finds the log by its `writeId` and replaces the head |
 | **Crash after replacing the head** | The change is published. The device finds its `writeId` in the head and updates its index |
@@ -215,6 +268,7 @@ The JDK has no Argon2id; Bouncy Castle is the expected dependency.
 | **Device returns after 90 days** | It finds the marker and takes a new ID. Its files update normally, because its version vectors are still valid. A file deleted elsewhere whose marker has expired is published again: unwanted, but not lost |
 | **The filter changes while another device is offline** | The device reads the new filter before its next scan, so newly excluded files are not published. Those it already has stay on it |
 | **Replaced computer** | The new one copies the old settings under a new ID and downloads the files. The old ID is retired after 90 days |
+| **Passphrase and recovery key are lost** | A device that still has the master key sets new ones. Without such a device, the backup cannot be read |
 | **Cloned computer** | The first to publish keeps the ID. The other's conditional replace fails and the `writeId` is not its own, so it takes a new ID |
 
 ## Provider interface
@@ -250,20 +304,22 @@ Checked against the documentation on 2026-12-31.
 
 - Checking every minute takes about 43,200 listings per device per month (30 days). Five devices make 216,000, which is within the free tier, or about $0.97 beyond it.
 - A first backup of 100,000 small files takes about 100,000 writes, or $0.45 beyond it.
+- A first backup of 1 TB of large files takes roughly 250,000 writes for its chunks, or $1.13 beyond it.
 
 ## Limits of having no service
 
 - Changes arrive by checking for them, not instantly.
 - Every device is fully trusted. A stolen token can delete whatever a bucket lock does not cover, and a stolen token with the passphrase can read everything.
+- A file that is always changing, such as a busy database or virtual disk, may never be backed up, because it is left for the next cycle each time. Reading from a volume snapshot (VSS on Windows) could solve this later.
 - Many small files mean many requests. Packing them together is left for a later format version.
 - Nothing notices a device that has stopped backing up, unless another client shows the age of its head.
 
 ## Suggested build order
 
-1. R2 provider, encryption, upload and restore on one device
+1. R2 provider, encryption, chunking, upload and restore on one device
 2. History, compaction and cleanup
 3. Several devices: joining sets, shared filters, device settings, merging, conflicts, download and two-way
 4. Timings and live watch
 5. AWS and Google Cloud
 
-The merge rules and cleanup need automated tests from the start, using an in-memory provider that can fail or lose a response at any step, with the walkthroughs above as cases.
+The merge rules, chunking and cleanup need automated tests from the start, using an in-memory provider that can fail or lose a response at any step, with the walkthroughs above as cases.

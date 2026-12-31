@@ -1,1 +1,5 @@
 rootProject.name = 'backup-win'
+
+// Shared with the other clients; see ../backup-core/AGENTS.md
+include ':backup-core'
+project(':backup-core').projectDir = file('../backup-core')

@@ -17,7 +17,7 @@ public class MainWindow extends JFrame {
         setLocationRelativeTo(null); // center on screen
 
         JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Main", new JPanel());
+        tabs.addTab("Main", new MainPanel());
         tabs.addTab("Periodic Backup", new PeriodicBackupPanel());
         tabs.addTab("Live Watch", new LiveWatchPanel());
         tabs.addTab("Cloud Providers", new JPanel());

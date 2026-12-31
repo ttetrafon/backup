@@ -101,7 +101,8 @@ public class LocalSettings {
             }
             settings = parsed.getAsJsonObject();
             keepExistingFile = Stream
-                    .of(Constants.PERIODIC_BACKUP_SETS_KEY, Constants.LIVE_WATCH_SETS_KEY, Constants.LOGGER_KEY)
+                    .of(Constants.PERIODIC_BACKUP_SETS_KEY, Constants.LIVE_WATCH_SETS_KEY, Constants.LOGGER_KEY,
+                            Constants.ENCRYPTION_KEY)
                     .map(settings::get)
                     .anyMatch(value -> value != null && !value.isJsonObject());
         } catch (JsonParseException e) {

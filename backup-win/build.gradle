@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'com.ttetrafon'
-version = '0.7.1'
+version = '0.8.0'
 
 repositories {
     mavenCentral()
@@ -16,8 +16,10 @@ application {
 }
 
 dependencies {
+    implementation project(':backup-core')
     implementation 'com.formdev:flatlaf:3.6'
     implementation 'com.google.code.gson:gson:2.15.0'
+    implementation 'net.java.dev.jna:jna-platform:5.19.1' // DPAPI
     testImplementation platform('org.junit:junit-bom:6.0.0')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -29,4 +31,8 @@ run {
 
 test {
     useJUnitPlatform()
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    // Settings of its own, so that tests never touch those of the user; emptied before every run.
+    environment 'LOCALAPPDATA', temporaryDir
+    doFirst { delete new File(temporaryDir, 'system-intelligence') }
 }

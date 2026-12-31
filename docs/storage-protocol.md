@@ -2,7 +2,7 @@
 
 How backup clients store files in a cloud bucket, and stay up to date with each other, using nothing but the bucket: no server, queue or database.
 
-**Status: design, not implemented.** Format version: 1. Every client and every provider must follow the same format, so change this file before changing the behaviour it describes.
+**Status: design. Only [encryption](#encryption) and [chunking](#chunking) are implemented, in `backup-core/`.** Format version: 1. Every client and every provider must follow the same format, so change this file before changing the behaviour it describes.
 
 ## Principles
 
@@ -225,11 +225,34 @@ These rules make cleanup safe while others upload:
 
 The user moves only the passphrase and the bucket credentials to a new device, never a key file, and is solely responsible for keeping the passphrase and recovery key. **If both are lost, and no device still has the master key, so is the backup.**
 
+### Local copy of `repo.json`
+
+Each device keeps the repository ID and both wrapped master keys in its local settings, so that it can be unlocked again without a connection. The copy in the bucket is the authoritative one; the local one is a cache.
+
+- **Creating:** the device that sets up the encryption has only the local copy until it is connected to a bucket. It then creates `repo.json` from it (create-only). If the bucket already has one, the device must join that repository instead, and never replaces it.
+- **Changing the passphrase or recovery key:** replace `repo.json` conditionally, and update the local copy only after that has succeeded. This needs a connection. If another device changed it first, read the new version, update the local copy and ask the user again.
+- **Refreshing:** a device gets `repo.json` (with `If-None-Match`) when it starts and at least once a day, and updates its local copy if it has changed. Until then, a device that gets locked would still expect the old passphrase. It also gets it before unlocking, if there is a connection.
+- **A different repository ID** in `repo.json` means that the bucket holds another repository: stop, and leave the local copy as it is.
+
+The locally protected master key is never part of `repo.json`.
+
 ### Objects
 
 - Objects are encrypted with AES-256-GCM and a random 96-bit nonce stored in front of the data. The repository ID, object key and format version are authenticated, so objects cannot be swapped.
 - Each chunk is encrypted separately, so it can be uploaded, downloaded and verified without the rest of its file.
 - The provider can still see sizes, counts, times, and device and set IDs.
+
+### Exact format
+
+| Item | Value |
+|---|---|
+| Encrypted object | Nonce (12 bytes), encrypted contents, tag (16 bytes) |
+| Authenticated data | Format version, repository ID (lower case) and object key, joined by line feeds, in UTF-8. The wrapped master keys use `repo.json#passphrase` and `repo.json#recovery` as object keys |
+| HKDF-SHA256 | No salt; the info is the label: `chunks`, `metadata` and `gear` from the master key, `recovery` from the recovery key |
+| Argon2id | Version 1.3, random 16-byte salt, 32-byte output |
+| Passphrase | Unicode NFC, without spaces at the start and end, in UTF-8 |
+| Recovery key | 32 random bytes and the first 3 bytes of their SHA-256, in Crockford's Base32: 14 groups of 4 characters |
+| Chunk ID | 16 random bytes in lower case hexadecimal |
 
 ### Quantum computers
 

@@ -1,0 +1,38 @@
+plugins {
+    id 'java-library'
+    id 'ru.vyarus.animalsniffer' version '2.0.1'
+}
+
+group = 'com.ttetrafon'
+version = '0.8.0'
+
+repositories {
+    mavenCentral()
+}
+
+// Java 17 is the newest level that Android builds support well.
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+dependencies {
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
+    implementation 'com.nulab-inc:zxcvbn:1.9.0'
+    testImplementation platform('org.junit:junit-bom:6.0.0')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+    // Fails the build if the module uses an API that Android 8.0 (API 26) does not have.
+    signature 'com.toasttab.android:gummy-bears-api-26:0.18.1@signature'
+}
+
+animalsniffer {
+    sourceSets = [sourceSets.main]
+    // The Android build converts records itself.
+    ignore = ['java.lang.Record']
+}
+
+test {
+    useJUnitPlatform()
+}
